@@ -61,8 +61,7 @@ button,#drop,textarea{border-radius:8px}
 <h2 id="how">How to use</h2>
 <ol><li>Choose, drop or paste an image.</li><li>Select Get text.</li><li>Check the result, then select Copy text.</li></ol>
 </main>
-<footer>Your image is read in your browser and isn’t uploaded to a server. Works best with clear, printed text.</footer>
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<footer>Your image is sent to Google’s Gemini service to be read. Don’t upload private documents.</footer>
 <script>
 const $=id=>document.getElementById(id);
 let blob=null,busy=false;
@@ -72,9 +71,9 @@ function load(f){
   if(busy||!f||!f.type.startsWith('image/'))return;
   const img=new Image(),url=URL.createObjectURL(f);
   img.onload=()=>{
-    const s=Math.min(3,2800/Math.max(img.width,img.height)),c=document.createElement('canvas');
+    const s=Math.min(1,2000/Math.max(img.width,img.height)),c=document.createElement('canvas');
     c.width=img.width*s;c.height=img.height*s;
-    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';x.filter='grayscale(1) contrast(1.3)';x.imageSmoothingQuality='high';x.drawImage(img,0,0,c.width,c.height);
+    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';x.imageSmoothingQuality='high';x.drawImage(img,0,0,c.width,c.height);
     c.toBlob(b=>{blob=b;update()},'image/jpeg',.92);
     img.alt='Your uploaded image';$('hint').replaceChildren(img);$('out').value='';say('');
   };
@@ -87,26 +86,19 @@ d.ondragover=e=>{e.preventDefault();d.classList.add('over')};
 d.ondragleave=()=>d.classList.remove('over');
 d.ondrop=e=>{e.preventDefault();d.classList.remove('over');load(e.dataTransfer.files[0])};
 document.onpaste=e=>load(e.clipboardData.files[0]);
-const LANGS={Latin:'eng',Cyrillic:'rus+ukr+eng',Arabic:'ara+fas+urd+eng',Devanagari:'hin+mar+nep+eng',Bengali:'ben+eng',Gurmukhi:'pan+eng',Gujarati:'guj+eng',Oriya:'ori+eng',Tamil:'tam+eng',Telugu:'tel+eng',Kannada:'kan+eng',Malayalam:'mal+eng',Sinhala:'sin+eng',Thai:'tha+eng',Han:'chi_sim+chi_tra+eng',Japanese:'jpn+eng',Hangul:'kor+eng',Korean:'kor+eng'};
-async function detect(){
-  let w;
-  try{
-    w=await Tesseract.createWorker('osd',0,{legacyCore:true,legacyLang:true});
-    return (await w.detect(blob)).data.script;
-  }catch(e){return null}
-  finally{if(w)await w.terminate()}
-}
+// Paste your Cloudflare Worker address between the quotes
+const WORKER_URL='';
 $('go').onclick=async()=>{
-  busy=true;update();say('Reading your image. The first time takes longer.');$('out').value='';
-  let w;
+  if(!WORKER_URL){say('Setup needed: add your Worker address in index.html.');return}
+  busy=true;update();say('Reading your image…');$('out').value='';
   try{
-    const pick=$('lang').value;
-    const langs=pick?pick+'+eng':(LANGS[await detect()]||'eng')+'+mal';
-    w=await Tesseract.createWorker([...new Set(langs.split('+'))].join('+'));
-    const text=(await w.recognize(blob)).data.text.trim();
-    $('out').value=text;say(text?'Done':'No text found. Try a clearer image.');
-  }catch(e){say('Couldn’t read the image. Error: '+(e&&e.message||e))}
-  if(w)await w.terminate();
+    const image=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=no;r.readAsDataURL(blob)});
+    const language=$('lang').value?$('lang').selectedOptions[0].text:'';
+    const res=await fetch(WORKER_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image,language})});
+    const data=await res.json();
+    if(!res.ok)throw new Error(data.error);
+    $('out').value=data.text;say(data.text?'Done':'No text found.');
+  }catch(e){say('Couldn’t read the image. Error: '+e.message)}
   busy=false;update();
 };
 $('copy').onclick=async()=>{
