@@ -111,7 +111,8 @@ $('go').onclick=async()=>{
 };
 $('copy').onclick=async()=>{
   try{await navigator.clipboard.writeText($('out').value);say('Text copied')}
-  catch(e){$('out').select();say('Press Ctrl+C or Cmd+C to copy')}
+  catch(e){$('out').select();say('Press Ctrl+C or Cmd+C to copy')} 
+  
 };
 </script>
 </body>
