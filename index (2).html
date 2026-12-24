@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Image to Text</title>
+<meta name="description" content="Free online image to text converter. Upload a picture and copy the text from it.">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#000;--card:#0b120e;--ink:#eef5f0;--mute:#9db3a5;--line:#1f3a2b;--btn:#14663a;--soft:#08170f;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+main{max-width:980px;margin:auto;padding:40px 16px;text-align:center}
+h1{color:#60a5fa;font-size:clamp(2rem,6vw,2.8rem);margin:0}
+.sub{color:var(--mute);margin:4px 0 24px}
+select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-left:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:20px;margin-top:20px}
+.grid>div{background:var(--card);border-radius:20px;padding:16px;border:1px solid var(--line)}
+.grid>div{min-width:0}
+textarea{height:340px}
+#drop{min-height:340px}
+#drop,textarea{width:100%;border-radius:12px}
+#drop{display:flex;align-items:center;justify-content:center;padding:16px;border:2px dashed #2a8a55;background:var(--soft);cursor:pointer;font-weight:700}
+#drop.over{border-style:solid}
+#drop:focus-within{outline:3px solid #3fb574}
+#hint{max-width:100%}
+#drop img{display:block;max-width:100%;height:auto;max-height:70vh;margin:auto}
+#file{position:absolute;opacity:0;width:1px;height:1px}
+textarea{display:block;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;padding:14px;resize:none}
+button{font:inherit;font-weight:700;width:100%;padding:12px;margin-top:12px;border:0;border-radius:12px;background:var(--btn);color:#fff;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+#status{min-height:24px;margin-top:8px;color:var(--mute)}
+header,footer{max-width:980px;margin:auto;padding:16px;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;border-bottom:1px solid var(--line)}
+header b{font-size:1.2rem}
+nav a{color:var(--mute);text-decoration:none;margin-left:16px}
+footer{border:0;border-top:1px solid var(--line);color:var(--mute);justify-content:center}
+h2{margin:56px 0 12px;font-size:1.4rem}
+ol{display:inline-block;text-align:left;margin:0;color:var(--mute)}
+.grid>div{border-radius:12px}
+button,#drop,textarea{border-radius:8px}
+</style>
+</head>
+<body>
+<header><b>Image to Text</b><nav><a href="#">Home</a><a href="#how">How to use</a></nav></header>
+<main>
+<h1>Image to Text</h1>
+<p class="sub">Upload a picture and copy the text from it. The language is detected automatically.</p>
+
+<div class="grid">
+<div>
+<label id="drop"><input type="file" id="file" accept="image/*"><span id="hint">Click to choose an image, or drop or paste it here</span></label>
+<button id="go" disabled>Get text</button>
+</div>
+<div>
+<textarea id="out" aria-label="Extracted text" placeholder="The text from your image appears here"></textarea>
+<button id="copy">Copy text</button>
+<div id="status" role="status"></div>
+</div>
+</div>
+<h2 id="how">How to use</h2>
+<ol><li>Choose, drop or paste an image.</li><li>Select Get text.</li><li>Check the result, then select Copy text.</li></ol>
+</main>
+<footer>Your image is read in your browser and isn’t uploaded to a server.</footer>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let blob=null,busy=false;
+const say=t=>$('status').textContent=t;
+const update=()=>$('go').disabled=!(blob&&!busy);
+function load(f){
+  if(busy||!f||!f.type.startsWith('image/'))return;
+  const img=new Image(),url=URL.createObjectURL(f);
+  img.onload=()=>{
+    const s=Math.min(1,2000/Math.max(img.width,img.height)),c=document.createElement('canvas');
+    c.width=img.width*s;c.height=img.height*s;
+    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
+    c.toBlob(b=>{blob=b;update()},'image/jpeg',.92);
+    img.alt='Your uploaded image';$('hint').replaceChildren(img);$('out').value='';say('');
+  };
+  img.onerror=()=>say('That image couldn’t be opened. Try a JPG or PNG.');
+  img.src=url;
+}
+$('file').onchange=e=>load(e.target.files[0]);
+const d=$('drop');
+d.ondragover=e=>{e.preventDefault();d.classList.add('over')};
+d.ondragleave=()=>d.classList.remove('over');
+d.ondrop=e=>{e.preventDefault();d.classList.remove('over');load(e.dataTransfer.files[0])};
+document.onpaste=e=>load(e.clipboardData.files[0]);
+const LANGS={Latin:'eng+fra+spa+deu',Cyrillic:'rus+ukr+eng',Greek:'ell+eng',Arabic:'ara+fas+urd+eng',Hebrew:'heb+eng',Devanagari:'hin+mar+nep+eng',Bengali:'ben+asm+eng',Gurmukhi:'pan+eng',Gujarati:'guj+eng',Oriya:'ori+eng',Tamil:'tam+eng',Telugu:'tel+eng',Kannada:'kan+eng',Malayalam:'mal+eng',Sinhala:'sin+eng',Thai:'tha+eng',Lao:'lao+eng',Tibetan:'bod+eng',Myanmar:'mya+eng',Georgian:'kat+eng',Ethiopic:'amh+eng',Khmer:'khm+eng',Han:'chi_sim+chi_tra+eng',Japanese:'jpn+eng',Hiragana:'jpn+eng',Katakana:'jpn+eng',Hangul:'kor+eng',Korean:'kor+eng'};
+async function detect(){
+  let w;
+  try{
+    w=await Tesseract.createWorker('osd',0,{legacyCore:true,legacyLang:true});
+    return (await w.detect(blob)).data.script;
+  }catch(e){return null}
+  finally{if(w)await w.terminate()}
+}
+$('go').onclick=async()=>{
+  busy=true;update();say('Detecting the language…');
+  let w;
+  try{
+    const script=await detect(),known=LANGS[script];
+    say((known?script+' script detected. ':'Couldn’t detect the script, so trying English. ')+'Reading the text…');
+    w=await Tesseract.createWorker([...new Set([...(known||'eng').split('+'),'mal'])].join('+'));
+    const text=(await w.recognize(blob)).data.text.trim();
+    $('out').value=text;
+    say(!text?'No text found. Try a clearer image.':known?'Done. Detected script: '+script:'Done. Script not detected, so read as English.');
+  }catch(e){say(typeof Tesseract==='undefined'?'The text reader didn’t load. Open this file in Chrome or Edge with internet on, and turn off ad blockers for this page.':'Couldn’t read the image. Error: '+(e&&e.message||e))}
+  if(w)await w.terminate();
+  busy=false;update();
+};
+$('copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText($('out').value);say('Text copied')}
+  catch(e){$('out').select();say('Press Ctrl+C or Cmd+C to copy')}
+};
+</script>
+</body>
+</html>
