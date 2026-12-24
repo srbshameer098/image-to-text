@@ -44,8 +44,9 @@ button,#drop,textarea{border-radius:8px}
 <header><b>Image to Text</b><nav><a href="#">Home</a><a href="#how">How to use</a></nav></header>
 <main>
 <h1>Image to Text</h1>
-<p class="sub">Upload a picture and copy the text from it. The language is detected automatically.</p>
+<p class="sub">Upload a picture and copy the text from it. Pick the language for better results, or leave it on auto detect.</p>
 
+<label>Language <select id="lang"><option value="">Auto detect</option><option value="ara">Arabic</option><option value="ben">Bengali</option><option value="chi_sim">Chinese (Simplified)</option><option value="chi_tra">Chinese (Traditional)</option><option value="nld">Dutch</option><option value="eng">English</option><option value="fra">French</option><option value="deu">German</option><option value="guj">Gujarati</option><option value="hin">Hindi</option><option value="ind">Indonesian</option><option value="ita">Italian</option><option value="jpn">Japanese</option><option value="kan">Kannada</option><option value="kor">Korean</option><option value="mal">Malayalam</option><option value="msa">Malay</option><option value="mar">Marathi</option><option value="nep">Nepali</option><option value="ori">Odia</option><option value="fas">Persian</option><option value="pol">Polish</option><option value="por">Portuguese</option><option value="pan">Punjabi</option><option value="rus">Russian</option><option value="sin">Sinhala</option><option value="spa">Spanish</option><option value="swa">Swahili</option><option value="tam">Tamil</option><option value="tel">Telugu</option><option value="tha">Thai</option><option value="tur">Turkish</option><option value="ukr">Ukrainian</option><option value="urd">Urdu</option><option value="vie">Vietnamese</option></select></label>
 <div class="grid">
 <div>
 <label id="drop"><input type="file" id="file" accept="image/*"><span id="hint">Click to choose an image, or drop or paste it here</span></label>
@@ -60,7 +61,7 @@ button,#drop,textarea{border-radius:8px}
 <h2 id="how">How to use</h2>
 <ol><li>Choose, drop or paste an image.</li><li>Select Get text.</li><li>Check the result, then select Copy text.</li></ol>
 </main>
-<footer>Your image is read in your browser and isn’t uploaded to a server.</footer>
+<footer>Your image is read in your browser and isn’t uploaded to a server. Works best with clear, printed text.</footer>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
@@ -71,9 +72,9 @@ function load(f){
   if(busy||!f||!f.type.startsWith('image/'))return;
   const img=new Image(),url=URL.createObjectURL(f);
   img.onload=()=>{
-    const s=Math.min(1,2000/Math.max(img.width,img.height)),c=document.createElement('canvas');
+    const s=Math.min(3,2800/Math.max(img.width,img.height)),c=document.createElement('canvas');
     c.width=img.width*s;c.height=img.height*s;
-    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
+    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';x.filter='grayscale(1) contrast(1.3)';x.imageSmoothingQuality='high';x.drawImage(img,0,0,c.width,c.height);
     c.toBlob(b=>{blob=b;update()},'image/jpeg',.92);
     img.alt='Your uploaded image';$('hint').replaceChildren(img);$('out').value='';say('');
   };
@@ -86,7 +87,7 @@ d.ondragover=e=>{e.preventDefault();d.classList.add('over')};
 d.ondragleave=()=>d.classList.remove('over');
 d.ondrop=e=>{e.preventDefault();d.classList.remove('over');load(e.dataTransfer.files[0])};
 document.onpaste=e=>load(e.clipboardData.files[0]);
-const LANGS={Latin:'eng+fra+spa+deu',Cyrillic:'rus+ukr+eng',Greek:'ell+eng',Arabic:'ara+fas+urd+eng',Hebrew:'heb+eng',Devanagari:'hin+mar+nep+eng',Bengali:'ben+asm+eng',Gurmukhi:'pan+eng',Gujarati:'guj+eng',Oriya:'ori+eng',Tamil:'tam+eng',Telugu:'tel+eng',Kannada:'kan+eng',Malayalam:'mal+eng',Sinhala:'sin+eng',Thai:'tha+eng',Lao:'lao+eng',Tibetan:'bod+eng',Myanmar:'mya+eng',Georgian:'kat+eng',Ethiopic:'amh+eng',Khmer:'khm+eng',Han:'chi_sim+chi_tra+eng',Japanese:'jpn+eng',Hiragana:'jpn+eng',Katakana:'jpn+eng',Hangul:'kor+eng',Korean:'kor+eng'};
+const LANGS={Latin:'eng',Cyrillic:'rus+ukr+eng',Arabic:'ara+fas+urd+eng',Devanagari:'hin+mar+nep+eng',Bengali:'ben+eng',Gurmukhi:'pan+eng',Gujarati:'guj+eng',Oriya:'ori+eng',Tamil:'tam+eng',Telugu:'tel+eng',Kannada:'kan+eng',Malayalam:'mal+eng',Sinhala:'sin+eng',Thai:'tha+eng',Han:'chi_sim+chi_tra+eng',Japanese:'jpn+eng',Hangul:'kor+eng',Korean:'kor+eng'};
 async function detect(){
   let w;
   try{
@@ -96,23 +97,21 @@ async function detect(){
   finally{if(w)await w.terminate()}
 }
 $('go').onclick=async()=>{
-  busy=true;update();say('Detecting the language…');
+  busy=true;update();say('Reading your image. The first time takes longer.');$('out').value='';
   let w;
   try{
-    const script=await detect(),known=LANGS[script];
-    say((known?script+' script detected. ':'Couldn’t detect the script, so trying English. ')+'Reading the text…');
-    w=await Tesseract.createWorker([...new Set([...(known||'eng').split('+'),'mal'])].join('+'));
+    const pick=$('lang').value;
+    const langs=pick?pick+'+eng':(LANGS[await detect()]||'eng')+'+mal';
+    w=await Tesseract.createWorker([...new Set(langs.split('+'))].join('+'));
     const text=(await w.recognize(blob)).data.text.trim();
-    $('out').value=text;
-    say(!text?'No text found. Try a clearer image.':known?'Done. Detected script: '+script:'Done. Script not detected, so read as English.');
-  }catch(e){say(typeof Tesseract==='undefined'?'The text reader didn’t load. Open this file in Chrome or Edge with internet on, and turn off ad blockers for this page.':'Couldn’t read the image. Error: '+(e&&e.message||e))}
+    $('out').value=text;say(text?'Done':'No text found. Try a clearer image.');
+  }catch(e){say('Couldn’t read the image. Error: '+(e&&e.message||e))}
   if(w)await w.terminate();
   busy=false;update();
 };
 $('copy').onclick=async()=>{
   try{await navigator.clipboard.writeText($('out').value);say('Text copied')}
-  catch(e){$('out').select();say('Press Ctrl+C or Cmd+C to copy')} 
-  
+  catch(e){$('out').select();say('Press Ctrl+C or Cmd+C to copy')}
 };
 </script>
 </body>
